@@ -1,0 +1,203 @@
+/* =========================================================
+   KARL STUDIO — Interactions
+   ========================================================= */
+
+(() => {
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Nav: solid background after scrolling ---------- */
+  const nav = $("#nav");
+  const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 40);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- Mobile menu ---------- */
+  const toggle = $("#navToggle");
+  const links = $("#navLinks");
+  const setMenu = (open) => {
+    toggle.classList.toggle("is-open", open);
+    links.classList.toggle("is-open", open);
+    document.body.style.overflow = open ? "hidden" : "";
+  };
+  toggle.addEventListener("click", () => setMenu(!links.classList.contains("is-open")));
+  $$("a", links).forEach((a) => a.addEventListener("click", () => setMenu(false)));
+
+  /* ---------- Reveal on scroll (staggered per parent) ---------- */
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        const siblings = $$(":scope > .reveal", el.parentElement);
+        el.style.transitionDelay = `${Math.max(0, siblings.indexOf(el)) * 80}ms`;
+        el.classList.add("is-visible");
+        revealObserver.unobserve(el);
+      });
+    },
+    { threshold: 0.15, rootMargin: "0px 0px -40px 0px" }
+  );
+  $$(".reveal").forEach((el) => revealObserver.observe(el));
+
+  /* ---------- Hero product slider (homepage only) ----------
+     Native scroll-snap handles touch swipes and trackpads;
+     we add arrows, dots, keyboard, mouse-drag and autoplay. */
+  const track = $("#sliderTrack");
+  if (track) (() => {
+  const slides = $$(".slide", track);
+  const panels = $$(".hero__panel");
+  const dotsWrap = $("#sliderDots");
+  let current = 0;
+  let autoplay = null;
+  const stopAutoplay = () => { clearInterval(autoplay); autoplay = null; };
+
+  const setActive = (i) => {
+    current = i;
+    const product = slides[i].dataset.product;
+    dots.forEach((d, j) => d.classList.toggle("is-active", j === i));
+    panels.forEach((p) => p.classList.toggle("is-active", p.dataset.product === product));
+  };
+
+  const goTo = (i) => {
+    const n = (i + slides.length) % slides.length;
+    track.scrollTo({ left: n * track.clientWidth, behavior: reduceMotion ? "auto" : "smooth" });
+    setActive(n);
+  };
+
+  // One dot per image; a gap separates each product's group
+  const dots = slides.map((slide, i) => {
+    const dot = document.createElement("button");
+    dot.className = "slider__dot";
+    if (i === 0 || slide.dataset.product !== slides[i - 1].dataset.product) dot.classList.add("group-start");
+    dot.setAttribute("aria-label", `Show image ${i + 1}`);
+    dot.addEventListener("click", () => { goTo(i); stopAutoplay(); });
+    dotsWrap.appendChild(dot);
+    return dot;
+  });
+
+  // Sync state after a swipe / trackpad scroll settles
+  let scrollTimer;
+  track.addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i !== current) setActive(i);
+    }, 80);
+  }, { passive: true });
+
+  $("#prevBtn").addEventListener("click", () => { goTo(current - 1); stopAutoplay(); });
+  $("#nextBtn").addEventListener("click", () => { goTo(current + 1); stopAutoplay(); });
+  track.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); goTo(current + 1); stopAutoplay(); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); goTo(current - 1); stopAutoplay(); }
+  });
+
+  // Mouse drag (touch already swipes natively)
+  let dragging = false, dragStartX = 0, dragStartScroll = 0;
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    dragging = true;
+    dragStartX = e.clientX;
+    dragStartScroll = track.scrollLeft;
+    track.classList.add("is-dragging");
+    track.setPointerCapture(e.pointerId);
+    stopAutoplay();
+  });
+  track.addEventListener("pointermove", (e) => {
+    if (dragging) track.scrollLeft = dragStartScroll - (e.clientX - dragStartX);
+  });
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    track.classList.remove("is-dragging");
+    const delta = e.clientX - dragStartX;
+    const threshold = track.clientWidth * 0.15;
+    goTo(delta < -threshold ? current + 1 : delta > threshold ? current - 1 : current);
+  };
+  track.addEventListener("pointerup", endDrag);
+  track.addEventListener("pointercancel", endDrag);
+  track.addEventListener("touchstart", stopAutoplay, { passive: true });
+  track.addEventListener("wheel", stopAutoplay, { passive: true });
+
+  // Keep the current image in place when the window resizes
+  window.addEventListener("resize", () => { track.scrollLeft = current * track.clientWidth; });
+
+  // Autoplay every 5s until the visitor interacts
+  if (!reduceMotion) autoplay = setInterval(() => goTo(current + 1), 5000);
+  setActive(0);
+  })();
+
+  /* ---------- Product page gallery (detail pages only) ---------- */
+  const pdMain = $("#pdMain");
+  const thumbs = $$(".pd-thumb");
+  thumbs.forEach((thumb) =>
+    thumb.addEventListener("click", () => {
+      if (thumb.classList.contains("is-active")) return;
+      thumbs.forEach((t) => t.classList.toggle("is-active", t === thumb));
+      pdMain.classList.add("is-swapping");               // fade out…
+      setTimeout(() => {
+        pdMain.src = thumb.dataset.src;
+        pdMain.alt = thumb.dataset.alt;
+        pdMain.onload = () => pdMain.classList.remove("is-swapping"); // …fade in once loaded
+        if (pdMain.complete) pdMain.classList.remove("is-swapping");
+      }, reduceMotion ? 0 : 200);
+    })
+  );
+
+  /* ---------- Product filter ---------- */
+  const filters = $$(".filter");
+  const products = $$(".product");
+  const applyFilter = (cat) => {
+    filters.forEach((b) => b.classList.toggle("is-active", b.dataset.filter === cat));
+    products.forEach((p) => {
+      const show = cat === "all" || p.dataset.cat === cat;
+      p.classList.toggle("is-hidden", !show);
+      if (show) p.classList.add("is-visible");
+    });
+  };
+  filters.forEach((btn) => btn.addEventListener("click", () => applyFilter(btn.dataset.filter)));
+
+  /* ---------- Toast ---------- */
+  const toast = $("#toast");
+  let toastTimer;
+  const showToast = (msg) => {
+    toast.textContent = msg;
+    toast.classList.add("is-show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("is-show"), 2400);
+  };
+
+  /* ---------- Reservations (toggle, remembered in localStorage) ---------- */
+  const STORE_KEY = "karlstudio.reservations";
+  let reserved;
+  try { reserved = new Set(JSON.parse(localStorage.getItem(STORE_KEY)) || []); }
+  catch { reserved = new Set(); }
+
+  const save = () => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify([...reserved])); } catch {}
+  };
+  const paint = (btn) => {
+    const on = reserved.has(btn.dataset.name);
+    btn.classList.toggle("is-reserved", on);
+    btn.textContent = on ? "Reserved ✓" : "Reserve";
+    btn.setAttribute("aria-pressed", on);
+  };
+
+  $$(".add").forEach((btn) => {
+    paint(btn);
+    btn.addEventListener("click", () => {
+      const name = btn.dataset.name;
+      if (reserved.has(name)) {
+        reserved.delete(name);
+        showToast(`Reservation cancelled: ${name}`);
+      } else {
+        reserved.add(name);
+        showToast(`Reserved: ${name}. No payment needed until 2077.`);
+      }
+      save();
+      // The same product can appear in the hero and in the grid
+      $$(".add").forEach(paint);
+    });
+  });
+})();
