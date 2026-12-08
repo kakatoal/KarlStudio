@@ -201,3 +201,29 @@
     });
   });
 })();
+
+/* ---------- Touch "hover" (iOS / Android) ----------
+   Phones have no hover, and iOS Safari barely shows :active on a quick tap.
+   On touch, mark the pressed control with .is-pressed and keep it long
+   enough (300ms) for the shrink + blue-clip animation to be seen. */
+(() => {
+  const PRESSABLE = ".btn, .add, .filter, .icon-btn, .nav__toggle, .swatch, .slider__tab, .pd-thumb, .product__link";
+  const HOLD = 300;
+  document.addEventListener("touchstart", (e) => {
+    const el = e.target.closest(PRESSABLE);
+    if (!el) return;
+    clearTimeout(el._pressTimer);
+    el.classList.add("is-pressed");
+    const release = () => {
+      el.removeEventListener("touchend", release);
+      el.removeEventListener("touchcancel", release);
+      el._pressTimer = setTimeout(() => el.classList.remove("is-pressed"), HOLD);
+    };
+    el.addEventListener("touchend", release);
+    el.addEventListener("touchcancel", release);
+  }, { passive: true });
+  // Coming back with the browser's Back button: clear any leftover pressed state
+  window.addEventListener("pageshow", () => {
+    document.querySelectorAll(".is-pressed").forEach((el) => el.classList.remove("is-pressed"));
+  });
+})();

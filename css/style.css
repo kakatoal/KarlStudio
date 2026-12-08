@@ -485,6 +485,24 @@ svg { display: block; }
   .filter:hover { color: var(--white); }
 }
 
+/* Touch screens (iPhone / iPad / Android) have no hover:
+   main.js adds .is-pressed on touch and keeps it ~0.3s, so the same
+   shrink + clip stretch plays when a button is tapped. */
+.btn.is-pressed, .add.is-pressed, .filter.is-pressed,
+.icon-btn.is-pressed, .nav__toggle.is-pressed, .swatch.is-pressed {
+  background-size:
+    calc(100% - var(--core-shrink)) calc(100% - var(--core-shrink)),
+    100% 100%;
+}
+.btn.is-pressed::after, .add.is-pressed::after, .filter.is-pressed::after,
+.icon-btn.is-pressed::after, .nav__toggle.is-pressed::after, .swatch.is-pressed::after {
+  left: calc(100% - var(--core-shrink) / 2);
+  width: calc(var(--frame) + 7px + var(--core-shrink) / 2);
+}
+.slider__tab.is-pressed::after { width: calc(var(--tab-out) + 14px); }
+.pd-thumb.is-pressed img { opacity: 1; }
+.product__link.is-pressed { color: var(--blue); }
+
 /* Selected / on states: clip fully extended to the right */
 .filter.is-active, .add.is-reserved { color: var(--white); }
 .filter.is-active::after, .add.is-reserved::after,
