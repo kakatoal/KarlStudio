@@ -168,8 +168,12 @@
     toastTimer = setTimeout(() => toast.classList.remove("is-show"), 2400);
   };
 
-  /* ---------- Reservations (toggle, remembered in localStorage) ---------- */
+  /* ---------- Reservations (remembered in localStorage) ----------
+     Each piece can be reserved once. After that it is sold out everywhere:
+     its photos turn black & white and its Reserve buttons read "Sold out".
+     Ctrl+R (Cmd+R on Mac) clears every reservation and reloads. */
   const STORE_KEY = "karlstudio.reservations";
+  const ORDERS_KEY = "karlstudio.orders";
   let reserved;
   try { reserved = new Set(JSON.parse(localStorage.getItem(STORE_KEY)) || []); }
   catch { reserved = new Set(); }
@@ -177,29 +181,58 @@
   const save = () => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify([...reserved])); } catch {}
   };
+
+  const ITEM_KEYS = { "Grid Chair": "chair", "Bridge Console": "table", "Bloom Lamp": "lamp" };
+  const PHOTO_RE = /images\/(chair|table|lamp)-/;   // product photos (not the certificates)
+
   const paint = (btn) => {
-    const on = reserved.has(btn.dataset.name);
-    btn.classList.toggle("is-reserved", on);
-    btn.textContent = on ? "Reserved ✓" : "Reserve";
-    btn.setAttribute("aria-pressed", on);
+    const soldOut = reserved.has(btn.dataset.name);
+    btn.classList.toggle("is-soldout", soldOut);
+    btn.disabled = soldOut;
+    btn.textContent = soldOut ? "Sold out" : "Reserve";
+    // the price line, the product card and the detail-page hero get the sold-out look too
+    btn.closest(".hero__buy, .product__foot")?.classList.toggle("is-soldout", soldOut);
+    btn.closest(".product, .pd-hero")?.classList.toggle("is-soldout", soldOut);
+  };
+  const paintAll = () => {
+    const soldKeys = new Set([...reserved].map((n) => ITEM_KEYS[n]));
+    $$("img").forEach((img) => {
+      const m = (img.getAttribute("src") || "").match(PHOTO_RE);
+      img.classList.toggle("is-soldout", !!m && soldKeys.has(m[1]));
+    });
+    $$(".add").forEach(paint);
   };
 
+  // Reserve opens the reservation page for that piece
   $$(".add").forEach((btn) => {
-    paint(btn);
     btn.addEventListener("click", () => {
-      const name = btn.dataset.name;
-      if (reserved.has(name)) {
-        reserved.delete(name);
-        showToast(`Reservation cancelled: ${name}`);
-      } else {
-        reserved.add(name);
-        showToast(`Reserved: ${name}. No payment needed until 2077.`);
-      }
-      save();
-      // The same product can appear in the hero and in the grid
-      $$(".add").forEach(paint);
+      const key = ITEM_KEYS[btn.dataset.name];
+      if (key && !reserved.has(btn.dataset.name)) window.location.href = `reserve.html?item=${key}`;
     });
   });
+  paintAll();
+
+  // Coming back with the Back button (page restored from cache): re-read reservations
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    try {
+      reserved.clear();
+      (JSON.parse(localStorage.getItem(STORE_KEY)) || []).forEach((n) => reserved.add(n));
+    } catch {}
+    paintAll();
+  });
+
+  // Ctrl+R / Cmd+R: reset everything (every piece back in stock) and reload
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r") {
+      e.preventDefault();
+      try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(ORDERS_KEY); } catch {}
+      window.location.reload();
+    }
+  });
+
+  // Shared with reserve.js
+  window.KS = { reserved, save, showToast, paintAll };
 })();
 
 /* ---------- Touch "hover" (iOS / Android) ----------

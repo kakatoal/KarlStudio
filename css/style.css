@@ -504,10 +504,54 @@ svg { display: block; }
 .product__link.is-pressed { color: var(--blue); }
 
 /* Selected / on states: clip fully extended to the right */
-.filter.is-active, .add.is-reserved { color: var(--white); }
-.filter.is-active::after, .add.is-reserved::after,
+.filter.is-active { color: var(--white); }
 .nav__toggle.is-open::after, .swatch.is-active::after { width: calc(var(--frame) + 10px); }
-.add.is-reserved { color: var(--blue); }
+/* Filters sit only 14px apart, so their clip sticks out less, and grows at each step:
+   rest 3px → hover / press 4px → selected 5px (so clicking always stretches it).
+   Hovering / pressing the selected one still reacts: it stretches on to 7px. */
+@media (hover: hover) {
+  .filter:hover::after { width: calc(var(--frame) + 4px + var(--core-shrink) / 2); }
+}
+.filter.is-pressed::after { width: calc(var(--frame) + 4px + var(--core-shrink) / 2); }
+.filter.is-active::after { width: calc(var(--frame) + 5px); }
+@media (hover: hover) {
+  .filter.is-active:hover::after { width: calc(var(--frame) + 7px + var(--core-shrink) / 2); }
+}
+.filter.is-active.is-pressed::after { width: calc(var(--frame) + 7px + var(--core-shrink) / 2); }
+
+/* ============ Sold out (a piece that has been reserved) ============
+   Photos go black & white, the Reserve button greys out and stops reacting,
+   the price is struck through and the image gets a "Sold out" tag. */
+img.is-soldout { filter: grayscale(1); }
+.add.is-soldout,
+.add.is-soldout:hover,
+.add.is-soldout.is-pressed {
+  color: var(--muted);
+  cursor: not-allowed;
+  background-size: 100% 100%, 100% 100%;
+  --silver: linear-gradient(#5E6064, #5E6064);   /* dull, grey frame */
+}
+.add.is-soldout::after,
+.add.is-soldout:hover::after,
+.add.is-soldout.is-pressed::after { display: none; }   /* no blue clip */
+.is-soldout > .price { color: var(--muted); text-decoration: line-through; }
+
+.product.is-soldout .product__media::after,
+.pd-hero.is-soldout .pd-main::after {
+  content: "Sold out";
+  position: absolute;
+  top: 16px; left: 16px;
+  z-index: 1;
+  padding: 6px 12px;
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.pd-main { position: relative; }
 
 /* Primary call-to-action keeps the gold accent in its label */
 .btn--gold { color: var(--gold); }
@@ -766,4 +810,347 @@ a.product__media { display: block; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal { opacity: 1; transform: none; }
   .grain { animation: none; }
+}
+
+/* =========================================================
+   Reservation page (reserve.html)
+   ========================================================= */
+:root {
+  --letter: #C2BA6F;     /* the yellow of the printed letter */
+  --cert-blue: #4B44E8;  /* the blue square on the certificate */
+  --kraft-0: #A9823A;    /* kraft paper, darkest (inside of the envelope) */
+  --kraft-1: #C99F4A;
+  --kraft-2: #D3AA55;
+  --kraft-3: #DAB25E;
+  --kraft-4: #E2BC68;    /* lightest: top flap */
+}
+
+.rv {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 120px var(--pad) 100px;
+}
+.rv__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 100px);
+  align-items: start;
+}
+.rv__img {
+  width: min(100%, 380px);
+  aspect-ratio: 4 / 5;
+  border: 2px solid var(--black);
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.rv__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv__name {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 700;
+  text-transform: uppercase;
+  margin: 10px 0 18px;
+}
+.rv__item .pd-quick .price { font-weight: 500; }
+.rv__form .section__title { margin-top: 0; }
+.rv__lead { color: var(--muted); margin-bottom: 36px; max-width: 520px; }
+
+.field { display: block; margin-bottom: 26px; max-width: 560px; }
+.field__label {
+  display: block;
+  margin-bottom: 10px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.field__input {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  background: rgba(20, 20, 20, 0.8);
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--muted);
+  border-radius: 0;
+  color: var(--white);
+  font: inherit;
+  font-size: 18px;   /* ≥16px: stops iOS zooming in on focus */
+  resize: vertical;
+  transition: border-color 0.2s;
+}
+.field__input:focus { outline: none; border-color: var(--blue); }
+.field__error { display: none; margin-top: 8px; font-size: 15px; color: #FF5A5A; }
+.field.is-invalid .field__input { border-color: #FF5A5A; }
+.field.is-invalid .field__error { display: block; }
+.rv__submit { height: 56px; min-width: 200px; margin-top: 8px; }
+
+/* ---------- Yellow confirm dialog ---------- */
+.rv-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 10, 10, 0.78);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.rv-modal[hidden] { display: none; }
+.rv-modal.is-open { opacity: 1; }
+.rv-modal__box {
+  width: min(500px, 100%);
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  padding: clamp(28px, 6vw, 44px);
+  color: #111;
+  /* the letter's yellow, with its four blue corner squares */
+  background:
+    linear-gradient(var(--cert-blue), var(--cert-blue)) left top / 16px 16px no-repeat,
+    linear-gradient(var(--cert-blue), var(--cert-blue)) right top / 16px 16px no-repeat,
+    linear-gradient(var(--cert-blue), var(--cert-blue)) left bottom / 16px 16px no-repeat,
+    linear-gradient(var(--cert-blue), var(--cert-blue)) right bottom / 16px 16px no-repeat,
+    var(--letter);
+  transform: translateY(16px) scale(0.96);
+  transition: transform 0.3s var(--ease);
+}
+.rv-modal.is-open .rv-modal__box { transform: none; }
+.rv-modal__kicker {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #111;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.rv-modal__title {
+  margin: 22px 0 12px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 5vw, 34px);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.rv-modal__text { font-size: 18px; line-height: 1.5; }
+.rv-modal__text b { font-weight: 700; }
+
+.rv-check {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 26px 0 30px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rv-check input { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; cursor: pointer; }
+.rv-check__box {
+  position: relative;
+  flex: none;
+  width: 24px; height: 24px;
+  margin-top: 1px;
+  border: 2px solid #111;
+  transition: background 0.15s;
+}
+.rv-check__box::after {          /* the tick */
+  content: "";
+  position: absolute;
+  left: 6px; top: 1px;
+  width: 7px; height: 13px;
+  border: solid var(--letter);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.2s var(--ease);
+}
+.rv-check input:checked + .rv-check__box { background: #111; }
+.rv-check input:checked + .rv-check__box::after { transform: rotate(45deg) scale(1); }
+.rv-check input:focus-visible + .rv-check__box { outline: 2px solid var(--cert-blue); outline-offset: 3px; }
+
+.rv-modal__actions { display: flex; justify-content: flex-end; align-items: center; gap: 22px; }
+.rv-modal__cancel,
+.rv-modal__ok {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.rv-modal__cancel { padding: 12px 4px; color: #111; text-decoration: underline; text-underline-offset: 4px; }
+.rv-modal__ok {
+  height: 50px;
+  padding: 0 28px;
+  background: #111;
+  color: var(--letter);
+  transition: background 0.2s, opacity 0.2s;
+}
+.rv-modal__ok:disabled { opacity: 0.3; cursor: not-allowed; }
+@media (hover: hover) { .rv-modal__ok:not(:disabled):hover { background: var(--cert-blue); color: #fff; } }
+.rv-modal__ok:focus-visible, .rv-modal__cancel:focus-visible { outline: 2px solid var(--cert-blue); outline-offset: 3px; }
+
+/* ---------- Send animation stage ----------
+   Every piece is positioned from the centre point of .rv-pack.
+   Sizes come from reserve.js: --pw/--ph paper, --ew/--eh envelope. */
+.rv-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  overflow: hidden;
+  background: rgba(10, 10, 10, 0.96);
+}
+.rv-stage[hidden] { display: none; }
+.rv-pack {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 0; height: 0;
+  perspective: 1400px;   /* gives the folding flaps their depth */
+}
+.rv-pack > * { position: absolute; }
+.rv-paper {
+  width: var(--pw); height: var(--ph);
+  left: calc(var(--pw) / -2); top: calc(var(--ph) / -2);
+  opacity: 0;
+  outline: 1px solid rgba(0, 0, 0, 0.25);
+}
+.rv-env--base {
+  width: var(--ew); height: var(--eh);
+  left: calc(var(--ew) / -2); top: calc(var(--eh) / -2);
+  background: var(--kraft-0);
+  opacity: 0;
+}
+.rv-hinge--l, .rv-hinge--r { width: calc(var(--ew) * 0.56); height: var(--eh); top: calc(var(--eh) / -2); }
+.rv-hinge--l { left: calc(var(--ew) * -1.06); transform-origin: 100% 50%; transform: rotateY(-90deg); }
+.rv-hinge--r { left: calc(var(--ew) / 2);     transform-origin: 0 50%;    transform: rotateY(90deg); }
+.rv-hinge--b { width: var(--ew); height: calc(var(--eh) * 0.52); left: calc(var(--ew) / -2); top: calc(var(--eh) / 2);
+               transform-origin: 50% 0; transform: rotateX(-90deg); }
+.rv-hinge--t { width: var(--ew); height: calc(var(--eh) * 0.58); left: calc(var(--ew) / -2); top: calc(var(--eh) * -1.08);
+               transform-origin: 50% 100%; transform: rotateX(90deg); }
+.rv-flap { width: 100%; height: 100%; opacity: 0; }
+.rv-flap--l { background: var(--kraft-1); }
+.rv-flap--r { background: var(--kraft-2); }
+.rv-flap--b { background: var(--kraft-3); }
+.rv-flap--t { background: var(--kraft-4); }
+
+.rv-env-label {
+  left: calc(var(--ew) / -2);
+  top: calc(var(--eh) * 0.24);
+  width: var(--ew);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(9px, calc(var(--ew) * 0.055), 14px);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  line-height: 1.5;
+  color: #4A3610;
+  opacity: 0;
+}
+.rv-env-label span { font-weight: 500; font-size: 0.8em; }
+.rv-seal {                         /* blue square + black clip, as on the certificate */
+  --s: calc(var(--ew) * 0.16);
+  width: var(--s); height: var(--s);
+  left: calc(var(--s) / -2);
+  top: calc(var(--eh) * 0.08 - var(--s) / 2);
+  background: var(--cert-blue);
+  opacity: 0;
+}
+.rv-seal::after {
+  content: "";
+  position: absolute;
+  right: -12%; top: 26%;
+  width: 22%; height: 48%;
+  background: #000;
+}
+
+.rv-stage__caption {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: max(48px, calc(env(safe-area-inset-bottom) + 28px));
+  padding: 0 20px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.3s, transform 0.3s var(--ease);
+}
+.rv-stage__caption.is-show { opacity: 1; transform: none; }
+
+/* ---------- Done: big tick ---------- */
+.rv-done {
+  min-height: 100vh;
+  min-height: 100svh;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 140px var(--pad) 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rv-done[hidden] { display: none; }
+.rv-done__check {                  /* silver frame, black core, blue clip */
+  position: relative;
+  width: 104px; height: 104px;
+  border: var(--frame) solid #C4C7CC;
+  background: var(--core);
+  margin-bottom: 18px;
+  transform: scale(0.6);
+  opacity: 0;
+  transition: transform 0.5s var(--ease), opacity 0.3s;
+}
+.rv-done__check::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 100%;
+  width: calc(var(--frame) + 10px);
+  height: 36%;
+  background: var(--blue);
+  transform: translateY(-50%);
+}
+.rv-done__check svg { width: 100%; height: 100%; }
+.rv-done__check path {
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 5;
+  stroke-linecap: square;
+  stroke-dasharray: 44;
+  stroke-dashoffset: 44;
+  transition: stroke-dashoffset 0.55s var(--ease) 0.3s;
+}
+.rv-done > :not(.rv-done__check) { opacity: 0; transform: translateY(16px); transition: opacity 0.6s var(--ease) 0.5s, transform 0.6s var(--ease) 0.5s; }
+.rv-done.is-in .rv-done__check { transform: none; opacity: 1; }
+.rv-done.is-in .rv-done__check path { stroke-dashoffset: 0; }
+.rv-done.is-in > :not(.rv-done__check) { opacity: 1; transform: none; }
+.rv-done.is-instant *, .rv-done.is-instant > * { transition: none !important; }
+
+.rv-done__text { color: var(--muted); max-width: 520px; }
+.rv-done__meta { width: 100%; max-width: 520px; margin: 32px 0 36px; text-align: left; }
+.rv-done__meta > div {
+  display: flex; justify-content: space-between; gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rv-done__meta dt { color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; font-size: 14px; flex: none; }
+.rv-done__meta dd { font-weight: 600; text-align: right; white-space: pre-line; overflow-wrap: anywhere; }
+.rv-done__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; }
+.rv-done__actions .btn { height: 56px; }
+.rv-done__cancel {
+  margin-top: 30px;
+  font-size: 15px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rv-done__cancel:hover { color: var(--white); }
+
+@media (max-width: 900px) {
+  .rv { padding-top: 100px; }
+  .rv__grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .rv__img { width: min(100%, 240px); }
+  .rv-done { padding-top: 110px; }
 }

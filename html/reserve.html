@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0A">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <title>Reserve — KARL STUDIO</title>
+  <meta name="description" content="Reserve a piece from the KARL STUDIO 2077 Collection.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+  <canvas id="bg" class="bg" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" id="nav">
+    <a href="index.html" class="logo">
+      <img class="logo__mark" src="../images/brand.jpg" alt="" width="72" height="36">
+      <span class="logo__text">KARL<b>STUDIO</b></span>
+    </a>
+
+    <nav class="nav__links" id="navLinks">
+      <a href="index.html#shop">Collection</a>
+    </nav>
+
+    <div class="nav__actions">
+      <button class="icon-btn" aria-label="Search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </button>
+      <button class="nav__toggle" id="navToggle" aria-label="Menu"><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ============ RESERVATION FORM ============ -->
+    <section class="rv" id="rvForm">
+      <a href="index.html#shop" class="pd-back" id="rvBack">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M9 1.5 L2.5 6 L9 10.5 Z"/></svg>
+        Back
+      </a>
+
+      <div class="rv__grid">
+        <!-- What is being reserved (filled in by reserve.js from ?item=) -->
+        <aside class="rv__item">
+          <div class="rv__img"><img id="rvImg" src="../images/chair-1.jpg" alt=""></div>
+          <p class="hero__cat" id="rvCat">Seating</p>
+          <h2 class="rv__name" id="rvName">Grid Chair</h2>
+          <ul class="pd-quick">
+            <li><span>Price</span><strong class="price" id="rvPrice">8,800 <small>KC</small></strong></li>
+            <li><span>Edition</span><strong>Limited to 10, numbered</strong></li>
+            <li><span>Delivery</span><strong>Q4 2077</strong></li>
+          </ul>
+        </aside>
+
+        <form class="rv__form" id="reserveForm" novalidate>
+          <h1 class="section__title">Reserve</h1>
+          <p class="rv__lead">Tell us who you are and where to send your certificate. No payment until 2077.</p>
+
+          <label class="field">
+            <span class="field__label">Your name</span>
+            <input class="field__input" type="text" name="name" id="fName" autocomplete="name" required>
+            <span class="field__error">Please enter your name.</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Mailing address</span>
+            <textarea class="field__input" name="address" id="fAddress" rows="3" autocomplete="street-address" required></textarea>
+            <span class="field__error">Please enter your mailing address.</span>
+          </label>
+
+          <button type="submit" class="btn btn--gold rv__submit">Reserve</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ DONE (shown after the animation, or if already reserved) ============ -->
+    <section class="rv-done" id="rvDone" hidden>
+      <div class="rv-done__check" aria-hidden="true">
+        <svg viewBox="0 0 52 52"><path d="M13 27 L22 36 L40 17"/></svg>
+      </div>
+      <h1 class="section__title">Reserved</h1>
+      <p class="rv-done__text" id="rvDoneText"></p>
+      <dl class="rv-done__meta">
+        <div><dt>Piece</dt><dd id="rvDoneItem"></dd></div>
+        <div><dt>Name</dt><dd id="rvDoneName"></dd></div>
+        <div><dt>Ship to</dt><dd id="rvDoneAddress"></dd></div>
+        <div><dt>Reservation</dt><dd id="rvDoneNo"></dd></div>
+      </dl>
+      <div class="rv-done__actions">
+        <a href="index.html#shop" class="btn">Back to collection</a>
+        <a href="#" class="btn btn--gold" id="rvCertLink" target="_blank" rel="noopener">View certificate</a>
+      </div>
+      <button type="button" class="rv-done__cancel" id="rvCancel">Cancel reservation</button>
+    </section>
+
+  </main>
+
+  <!-- ============ CONFIRM DIALOG (yellow, like the letter) ============ -->
+  <div class="rv-modal" id="rvModal" hidden>
+    <div class="rv-modal__box" role="dialog" aria-modal="true" aria-labelledby="rvModalTitle">
+      <p class="rv-modal__kicker">KARL STUDIO — 2077 Collection</p>
+      <h2 class="rv-modal__title" id="rvModalTitle">Are you sure?</h2>
+      <p class="rv-modal__text">
+        You are about to reserve the <b id="rvModalItem">Grid Chair</b>.
+        It will ship at some point in <b>2077</b>, and whether you will actually receive it
+        is <b>not guaranteed</b>.
+      </p>
+      <label class="rv-check">
+        <input type="checkbox" id="rvAgree">
+        <span class="rv-check__box" aria-hidden="true"></span>
+        <span>I understand, and I still want to reserve it.</span>
+      </label>
+      <div class="rv-modal__actions">
+        <button type="button" class="rv-modal__cancel" id="rvModalCancel">Cancel</button>
+        <button type="button" class="rv-modal__ok" id="rvModalOk" disabled>Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SEND ANIMATION: certificate + letter → kraft wrap → off it goes ============ -->
+  <div class="rv-stage" id="rvStage" hidden aria-hidden="true">
+    <div class="rv-pack" id="rvPack">
+      <div class="rv-env rv-env--base"></div>
+      <img class="rv-paper rv-paper--cert" id="rvCert" src="../images/certi-chair.jpg" alt="">
+      <img class="rv-paper rv-paper--letter" id="rvLetter" src="../images/letter.jpg" alt="">
+      <div class="rv-hinge rv-hinge--l"><div class="rv-flap rv-flap--l"></div></div>
+      <div class="rv-hinge rv-hinge--r"><div class="rv-flap rv-flap--r"></div></div>
+      <div class="rv-hinge rv-hinge--b"><div class="rv-flap rv-flap--b"></div></div>
+      <div class="rv-hinge rv-hinge--t"><div class="rv-flap rv-flap--t"></div></div>
+      <div class="rv-env-label">KARL STUDIO<br><span>Deliver in 2077</span></div>
+      <div class="rv-seal"></div>
+    </div>
+    <p class="rv-stage__caption" id="rvCaption"></p>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="../javascript/background.js"></script>
+  <script src="../javascript/main.js"></script>
+  <script src="../javascript/reserve.js"></script>
+</body>
+</html>
